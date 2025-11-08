@@ -1,0 +1,429 @@
+{
+  "name": "CAPTION AND HASHTAG AI AGENT",
+  "nodes": [
+    {
+      "parameters": {
+        "resource": "image",
+        "operation": "analyze",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-pro",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.5-pro"
+        },
+        "text": "=You are an image analysis assistant. Analyze the given image carefully and provide a structured JSON output with the following fields:\n\n{\n  \"objects\": [\"list of main objects or items visible in the image\"],\n  \"subject\": \"the main subject or product of the image\",\n  \"colors\": [\"primary and secondary colors present\"],\n  \"background\": \"description of the background or setting\",\n  \"style\": \"the style of the image (e.g. professional photo, selfie, product shot, illustration, etc.)\",\n  \"mood\": \"the mood or feeling conveyed by the image\",\n  \"possible_use_cases\": [\"possible purposes of the image, e.g. advertisement, social media post, product showcase, art, etc.\"]\n}\n\nMake the response concise, factual, and machine-readable. Do not generate captions or hashtags here, just the structured description.\n\nReturn only valid JSON. \nDo not include explanations, markdown formatting, or code fences.\n",
+        "inputType": "binary",
+        "simplify": false,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1,
+      "position": [
+        -608,
+        1120
+      ],
+      "id": "cb5e91f8-3cd8-49b2-9fd9-6be25c52aca6",
+      "name": "Analyze image",
+      "retryOnFail": false,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "TndFrNykD464ELoa",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-flash",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.5-flash"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are a social media assistant.  \nI will provide you with structured JSON describing an image.  \nYour task is to generate exactly:\n\n1. One short, catchy caption (max 20 words).  \n2. Five trending hashtags relevant to the image.  \n\nReturn only valid JSON. Do not include explanations, text outside JSON, or code fences.\n\nFormat:\n{\n  \"caption\": \"your caption here\",\n  \"hashtags\": [\"#tag1\", \"#tag2\", \"#tag3\", \"#tag4\", \"#tag5\"]\n}\n\nHere is the image description:\nobjects:{{ $json.output.objects }}\nsubject:{{ $json.output.subject }}\nColor:{{ $json.output.colors }}\nbackground:{{ $json.output.background }}\nstyle:{{ $json.output.style }}\nmood:{{ $json.output.mood }}\npossible_use_cases:{{ $json.output.possible_use_cases }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1,
+      "position": [
+        128,
+        1120
+      ],
+      "id": "068561df-8cd5-4393-9a4e-484560f844f7",
+      "name": "Message a model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "TndFrNykD464ELoa",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "7df8de54-ae7b-4e8b-bc96-5df4486bfbb9",
+              "name": "name",
+              "value": "={{ $json.candidates[0].content.parts[0].text }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -368,
+        1120
+      ],
+      "id": "808302de-92a8-481b-be97-32d7d6dd9a7e",
+      "name": "Temp_Field"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw= $('Analyze image').first().json.candidates[0].content.parts[0].text;\n\n// remove code fences if present\nconst cleaned = raw.replace(/```json|```/g, \"\").trim();\n\n// parse JSON\nconst parsed = JSON.parse(cleaned);\n\n// wrap in single key\nreturn {\n  output: parsed\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -128,
+        1120
+      ],
+      "id": "4a9af6e9-3476-46bd-a82d-544248ba216d",
+      "name": "Formatting_Block"
+    },
+    {
+      "parameters": {
+        "jsCode": "const content = $input.first().json.content;\nif (!content || !Array.isArray(content.parts) || !content.parts[0] || typeof content.parts[0].text !== \"string\") {\n  throw new Error(\"Input is missing 'content.parts[0].text' structure.\");\n}\nconst raw = content.parts[0].text;\n\n// remove code fences if present\nconst cleaned = raw.replace(/```json|```/g, \"\").trim();\n\n// parse JSON\nconst parsed = JSON.parse(cleaned);\n\n// wrap in single key\nreturn {\n  output: parsed\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        1120
+      ],
+      "id": "7646abe6-fd8f-4fa0-a099-17fd4a22f6d7",
+      "name": "Output_Cleaner"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Google Drive Trigger').item.json.lastModifyingUser.emailAddress }}",
+        "subject": "=Generated Captions and Hashtags ",
+        "message": "=<!-- Simple HTML email: Caption + Hashtags -->\n<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" role=\"presentation\" style=\"font-family: Arial, Helvetica, sans-serif; background-color:#f7f7f7; padding:24px;\">\n  <tr>\n    <td align=\"center\">\n      <table width=\"600\" cellpadding=\"0\" cellspacing=\"0\" role=\"presentation\" style=\"background:#ffffff; border-radius:8px; overflow:hidden; box-shadow:0 2px 6px rgba(0,0,0,0.06);\">\n        <tr>\n          <td style=\"padding:28px 32px; text-align:left;\">\n            <!-- Headline -->\n            <h1 style=\"margin:0 0 8px 0; font-size:20px; line-height:1.2; color:#111111;\">\n              Unlock your AI career potential ✨\n            </h1>\n\n            <!-- Expression-style caption -->\n            <p style=\"margin:0 0 16px 0; color:#333333; font-size:15px; line-height:1.5;\">\n              Discover top jobs and salaries trending now — step into the future of work with confidence.\n              This is your moment to explore roles where impact meets innovation.\n            </p>\n\n            <!-- Hashtag chips -->\n            <p style=\"margin:12px 0 20px 0;\">\n              <span style=\"display:inline-block; padding:6px 10px; margin:4px 6px 0 0; border-radius:16px; background:#eef6ff; color:#0366d6; font-size:13px;\">\n                #AIJobs\n              </span>\n              <span style=\"display:inline-block; padding:6px 10px; margin:4px 6px 0 0; border-radius:16px; background:#eef6ff; color:#0366d6; font-size:13px;\">\n                #AICareer\n              </span>\n              <span style=\"display:inline-block; padding:6px 10px; margin:4px 6px 0 0; border-radius:16px; background:#eef6ff; color:#0366d6; font-size:13px;\">\n                #FutureOfWork\n              </span>\n              <span style=\"display:inline-block; padding:6px 10px; margin:4px 6px 0 0; border-radius:16px; background:#eef6ff; color:#0366d6; font-size:13px;\">\n                #TechTrends\n              </span>\n              <span style=\"display:inline-block; padding:6px 10px; margin:4px 6px 0 0; border-radius:16px; background:#eef6ff; color:#0366d6; font-size:13px;\">\n                #MachineLearning\n              </span>\n            </p>\n\n            <!-- Footer / signature -->\n            <hr style=\"border:none; border-top:1px solid #eeeeee; margin:22px 0;\">\n            <p style=\"margin:0; color:#777777; font-size:13px;\">\n              Sent with curiosity — your friendly AI jobs scout.\n            </p>\n          </td>\n        </tr>\n      </table>\n    </td>\n  </tr>\n</table>\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        736,
+        1120
+      ],
+      "id": "d54b9c56-acd3-4ab4-b87a-b16762fe6817",
+      "name": "Send a message",
+      "webhookId": "4a247212-7b89-4a25-b737-8d7eb957ee34",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "vItKYCbzhXM5gDuL",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $json.webViewLink }}",
+          "mode": "url"
+        },
+        "options": {
+          "binaryPropertyName": "data"
+        }
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -864,
+        1120
+      ],
+      "id": "d89245ed-9f8f-47a6-b892-4c201f32e021",
+      "name": "Product_Img",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "4U8IUUH5tvjvG5x4",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "triggerOn": "specificFolder",
+        "folderToWatch": {
+          "__rl": true,
+          "value": "1xPM_P1yE3fd9qQ3hrFtIhbi7pl0_GS5L",
+          "mode": "list",
+          "cachedResultName": "CONTENT",
+          "cachedResultUrl": "https://drive.google.com/drive/folders/1xPM_P1yE3fd9qQ3hrFtIhbi7pl0_GS5L"
+        },
+        "event": "fileCreated",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDriveTrigger",
+      "typeVersion": 1,
+      "position": [
+        -1120,
+        1120
+      ],
+      "id": "43203150-fd0f-4b79-a91e-f6ab736926b8",
+      "name": "Google Drive Trigger",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "4U8IUUH5tvjvG5x4",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "💬 Message a model (Gemini Flash)\n\nSticky note:\n\nTakes the structured image data and generates:\n1️⃣ A short caption (max 20 words)\n2️⃣ Five relevant hashtags\nReturns them in clean JSON format.",
+        "height": 384,
+        "width": 304,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        96,
+        896
+      ],
+      "id": "32bb4cb7-1e87-4baa-b7d4-c20b727ebb0d",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "🧹 Formatting_Block\n\nSticky note:\n\nRuns a code snippet to remove code fences and parse Gemini’s raw output JSON cleanly.\nReturns the data under one key: output.",
+        "height": 384,
+        "color": 2
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -160,
+        896
+      ],
+      "id": "22934b10-a4cc-46d3-ab18-1e21e8b03662",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "content": "🧩 Temp_Field\n\nSticky note:\n\nCleans up Gemini’s response and stores it temporarily under a variable called name for use by the next step.",
+        "height": 384,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -416,
+        896
+      ],
+      "id": "155e01bd-e96b-46bf-9c1d-b56edc26b582",
+      "name": "Sticky Note3"
+    },
+    {
+      "parameters": {
+        "content": "🧠 Analyze image (Gemini Pro)\n\nSticky note:\n\nUses Google Gemini to analyze the uploaded image.\nExtracts structured info like objects, subject, colors, background, and mood — all in JSON format.",
+        "height": 384,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -672,
+        896
+      ],
+      "id": "d5b4939e-9d50-4699-a16f-483cb34a50ee",
+      "name": "Sticky Note4"
+    },
+    {
+      "parameters": {
+        "content": "🟣 Product_Img (Google Drive → Download)\n\nSticky note:\n\nDownloads the uploaded image from Drive as binary data (data).\nThis binary file will later be analyzed and also attached in the email.",
+        "height": 384,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -928,
+        896
+      ],
+      "id": "60d9fa9e-0cc7-479d-b3e9-d6b0e0e28ce5",
+      "name": "Sticky Note5"
+    },
+    {
+      "parameters": {
+        "content": "🟢 Google Drive Trigger\n\nSticky note:\n\nTriggers automatically when a new file (image) is added to the “CONTENT” folder in Google Drive.\nPasses file details like name, link, and uploader email to the next node.",
+        "height": 384,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1184,
+        896
+      ],
+      "id": "8f4e8fe1-ba1f-44aa-bd9b-c2bab3eab4f8",
+      "name": "Sticky Note6"
+    },
+    {
+      "parameters": {
+        "content": "✉️ Send a message (Gmail)\n\nSticky note:\n\nSends an HTML email to the uploader’s address.\nIncludes the generated caption and hashtags in a styled format.\nAlso attaches the original image file from Product_Img (binary: data) as an email attachment.",
+        "height": 400,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        672,
+        896
+      ],
+      "id": "f6927f89-551b-4ab6-bc38-2ce34af46e3f",
+      "name": "Sticky Note7"
+    },
+    {
+      "parameters": {
+        "content": "⚙️ Overall Workflow Summary\n\nSticky note:\n\n🪄 AI Caption + Hashtag Generator\n\nWatches Drive folder for new uploads\n\nDownloads and analyzes image\n\nCreates AI-generated caption + hashtags\n\nEmails results (with image attached) to uploader",
+        "height": 400,
+        "width": 384
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -480,
+        464
+      ],
+      "id": "2b7d23c1-8d86-4336-8d67-3e67ef785da9",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "🧽 Output_Cleaner\n\nSticky note:\n\nParses the model output (caption + hashtags), cleans it up, and makes it ready for the email template.",
+        "height": 384,
+        "color": 2
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        416,
+        896
+      ],
+      "id": "ad9236b4-a92f-4b6b-a4af-5d857604be57",
+      "name": "Sticky Note8"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Analyze image": {
+      "main": [
+        [
+          {
+            "node": "Temp_Field",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Output_Cleaner",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Temp_Field": {
+      "main": [
+        [
+          {
+            "node": "Formatting_Block",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Formatting_Block": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Output_Cleaner": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Drive Trigger": {
+      "main": [
+        [
+          {
+            "node": "Product_Img",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Product_Img": {
+      "main": [
+        [
+          {
+            "node": "Analyze image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "832a6b6d-7d97-4b7d-b0b5-5db1074132a5",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "e6a6bfd82681ef9dc55c78c0065e4270e6b3370e2c209decb400928882765e70"
+  },
+  "id": "xFZuReb4nTQU8e07",
+  "tags": []
+}
